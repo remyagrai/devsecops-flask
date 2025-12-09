@@ -1,0 +1,47 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Checkout') {
+            steps {
+                git 'https://github.com/remyagrai/devsecops-flask.git'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh 'docker build -t devsecops-api .'
+            }
+        }
+
+        stage('SAST SonarQube') {
+            steps {
+                sh 'sonar-scanner'
+            }
+        }
+
+        stage('Container Scan Trivy') {
+            steps {
+                sh 'trivy image devsecops-api'
+            }
+        }
+
+        stage('Deploy Local') {
+            steps {
+                sh 'docker run -d -p 5000:5000 devsecops-api'
+            }
+        }
+
+        stage('DAST OWASP ZAP') {
+            steps {
+                sh 'zap-baseline.py -t http://localhost:5000 -r zap_report.html'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: '*.html'
+        }
+    }
+}
